@@ -591,10 +591,14 @@ class OfflineInferenceMixin:
         outputs: list[_O] = []
         total_in_toks = 0
         total_out_toks = 0
+        # 如果还有没跑完的请求
         while self.llm_engine.has_unfinished_requests():
+            # 推进一小步（调度 + 算一点 + 采样）
             step_outputs = self.llm_engine.step()
+            # 这条请求整段生成完了才收集
             for output in step_outputs:
                 assert isinstance(output, output_type)
+                # 已经结束的请求（finished=True）→ outputs.append
                 if output.finished:
                     outputs.append(output)  # type: ignore[arg-type]
                     if use_tqdm:

@@ -592,7 +592,9 @@ class EngineCore:
         # or finished and not yet removed from the batch.
         if not self.scheduler.has_requests():
             return {}, False
+        # 第一个核心步骤 schedule
         scheduler_output = self.scheduler.schedule(self._should_throttle_prefills())
+        # 第二个核心步骤 execute_model
         future = self.model_executor.execute_model(scheduler_output, non_block=True)
         grammar_output = self.scheduler.get_grammar_bitmask(scheduler_output)
         with (
@@ -601,11 +603,13 @@ class EngineCore:
         ):
             model_output = future.result()
             if model_output is None:
+                # 第三个核心步骤 sample_tokens
                 model_output = self.model_executor.sample_tokens(grammar_output)
 
         # Before processing the model output, process any aborts that happened
         # during the model execution.
         self._process_aborts_queue()
+        # 第四个核心步骤 update_from_output
         engine_core_outputs = self.scheduler.update_from_output(
             scheduler_output, model_output
         )

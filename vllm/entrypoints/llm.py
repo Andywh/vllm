@@ -673,16 +673,18 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
         """
         model_config = self.model_config
         runner_type = model_config.runner_type
+        # 不是生成模型就报错
         if runner_type != "generate":
             raise ValueError(
                 "LLM.chat() is only supported for generative models. "
                 "Try passing `--runner generate` to use the model as a "
                 "generative model."
             )
-
+        # 没传采样参数就用默认的
         if sampling_params is None:
             sampling_params = self.get_default_sampling_params()
 
+        # 真正干活交给这里
         return self._run_chat(
             messages=messages,
             params=sampling_params,

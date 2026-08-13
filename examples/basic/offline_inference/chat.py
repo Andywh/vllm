@@ -32,9 +32,12 @@ def main(args: dict):
     chat_template_path = args.pop("chat_template_path")
 
     # Create an LLM
+    # 建立引擎，加载模型
     llm = LLM(**args)
 
     # Create sampling params object
+    # 不是直接 SamplingParams(...)，而是 get_default_sampling_params()。
+    # 很多 Instruct 模型在 generation_config 里自带 temperature 等默认值，这样更贴近「按模型推荐来采样」。
     sampling_params = llm.get_default_sampling_params()
     if max_tokens is not None:
         sampling_params.max_tokens = max_tokens
@@ -66,6 +69,8 @@ def main(args: dict):
             "content": "Write an essay about the importance of higher education.",
         },
     ]
+    # llm.chat 和 llm.generate 入口参数不同，后面共用同一套引擎
+    # chat 会先用 tokenizer/chat template 转成文本 prompt，再走和生成一样的路径。
     outputs = llm.chat(conversation, sampling_params, use_tqdm=False)
     print_outputs(
         outputs,
