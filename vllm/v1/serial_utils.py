@@ -500,6 +500,7 @@ def run_method(
         func = partial(cloudpickle.loads(method), obj)
     elif isinstance(method, str):
         try:
+            # 等价于 driver_worker.execute_model
             func = getattr(obj, method)
         except AttributeError:
             raise NotImplementedError(

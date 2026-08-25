@@ -449,13 +449,19 @@ class Scheduler(SchedulerInterface):
         # chunked prefills, prefix caching, speculative decoding,
         # and the "jump decoding" optimization in the future.
 
+        # 刚从 waiting 来，第一次被调度进 running
         scheduled_new_reqs: list[Request] = []
+        # 以前被挤掉过，现在又被调度进来
         scheduled_resumed_reqs: list[Request] = []
+        # 本来就在跑，已经在 self.running 里的请求，本步又分到了 token
         scheduled_running_reqs: list[Request] = []
+        # 本来在跑，本步被挤下去，腾 KV
         preempted_reqs: list[Request] = []
 
+        # 
         req_to_new_blocks: dict[str, KVCacheBlocks] = {}
         num_scheduled_tokens: dict[str, int] = {}
+        # 这一步全 batch 最多塞这么多 token。
         token_budget = self.max_num_scheduled_tokens
         if self._pause_state == PauseState.PAUSED_ALL:
             # Do not schedule any requests when paused.

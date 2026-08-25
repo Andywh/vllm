@@ -89,6 +89,8 @@ class UniProcExecutor(Executor):
             kwargs = {}
 
         if not non_block:
+            # 单进程时 UniProcExecutor 会这样实现：
+            # self.driver_worker = WorkerWrapperBase(rpc_rank=0)
             result = run_method(self.driver_worker, method, args, kwargs)
             if isinstance(result, AsyncModelRunnerOutput):
                 result = result.get_output()

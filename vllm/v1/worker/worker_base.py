@@ -346,8 +346,9 @@ class WorkerWrapperBase:
     def execute_model(
         self, scheduler_output: SchedulerOutput
     ) -> ModelRunnerOutput | AsyncModelRunnerOutput | None:
+        # 多模态缓存（纯文本可当没看见）
         self._apply_mm_cache(scheduler_output)
-
+        # self.worker 一般是 GPUWorker（gpu_worker.py）。
         return self.worker.execute_model(scheduler_output)
 
     def reset_mm_cache(self) -> None:

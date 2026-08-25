@@ -1076,6 +1076,7 @@ class Worker(WorkerBase):
             )
 
         with self.annotate_profile(scheduler_output):
+            # 这里继续执行
             output = self.model_runner.execute_model(
                 scheduler_output, intermediate_tensors
             )

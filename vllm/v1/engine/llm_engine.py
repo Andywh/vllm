@@ -102,6 +102,8 @@ class LLMEngine:
         )
 
         # EngineCore (gets EngineCoreRequests and gives EngineCoreOutputs)
+        # 核心代码：离线 LLM 一般是 multiprocess_mode=False
+        # 这里用的 engine_core 是 InprocClient 
         self.engine_core = EngineCoreClient.make_client(
             multiprocess_mode=multiprocess_mode,
             asyncio_mode=False,
@@ -301,11 +303,13 @@ class LLMEngine:
 
         # 1) Get EngineCoreOutput from the EngineCore.
         with record_function_or_nullcontext("llm_engine step: get_output"):
+            # 1 调度 + 执行 + 采样
             outputs = self.engine_core.get_output()
 
         # 2) Process EngineCoreOutputs.
         with record_function_or_nullcontext("llm_engine step: process_outputs"):
             iteration_stats = IterationStats() if self.log_stats else None
+            # 2 收成 RequestOutput
             processed_outputs = self.output_processor.process_outputs(
                 outputs.outputs,
                 engine_core_timestamp=outputs.timestamp,
@@ -315,6 +319,7 @@ class LLMEngine:
 
         # 3) Abort any reqs that finished due to stop strings.
         with record_function_or_nullcontext("llm_engine step: abort_requests"):
+            # abort request 如果有
             self.engine_core.abort_requests(processed_outputs.reqs_to_abort)
 
         # 4) Record stats

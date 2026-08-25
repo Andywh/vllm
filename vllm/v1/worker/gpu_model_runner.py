@@ -1963,27 +1963,36 @@ class GPUModelRunner(
         num_scheduled_tokens: np.ndarray,
     ) -> tuple[
         torch.Tensor,
-        SpecDecodeMetadata | None,
+        SpecDecodeMetadata | None, ## 投机解码时，第二个非空
     ]:
         """
         Returns:
             tuple[logits_indices, spec_decode_metadata]
         """
+        ## 一共要计算多少 tokens
         total_num_scheduled_tokens = scheduler_output.total_num_scheduled_tokens
+        ## 断言，需要计算的 tokens 数量要大于 0
         assert total_num_scheduled_tokens > 0
+        ## 本步 batch 里有多少条请求，例子：3
         num_reqs = self.input_batch.num_reqs
         assert num_reqs > 0
 
         # OPTIMIZATION: Start copying the block table first.
         # This way, we can overlap the copy with the following CPU operations.
+        # 把前 num_reqs 条请求的 KV 块号表从 CPU 拷到GPU（前面讲过）。
         self.input_batch.block_table.commit_block_table(num_reqs)
 
         # Get request indices.
         # E.g., [2, 5, 3] -> [0, 0, 1, 1, 1, 1, 1, 2, 2, 2]
+        # 展开 「每个 token 属于哪条请求』
         req_indices = np.repeat(self.arange_np[:num_reqs], num_scheduled_tokens)
 
         # cu_num_tokens: [2, 5, 3] -> [2, 7, 10]
         # self.query_pos.np[:10]: [0, 1, 0, 1, 2, 3, 4, 0, 1, 2]
+        # 前缀和 + 本步内偏移
+        # cu_num_tokens：前缀和
+        # [2, 5, 3] → [2, 7, 10]
+        # 表示：到第 0/1/2 条请求结束，在扁平序列里一共到第几个 token（不含 0）。
         cu_num_tokens = self._get_cumsum_and_arange(
             num_scheduled_tokens, self.query_pos.np
         )
@@ -4205,6 +4214,8 @@ class GPUModelRunner(
             self.synchronize_input_prep(),
         ):
             # Update persistent batch states.
+            # 根据 scheduler_output，更新「这条请求现在算到哪了、
+            # KV 块在哪、本步 batch 里有哪些请求」。
             deferred_state_corrections_fn = self._update_states(scheduler_output)
 
             if has_ec_transfer() and not get_ec_transfer().is_consumer:
@@ -4247,6 +4258,8 @@ class GPUModelRunner(
             max_num_scheduled_tokens = int(num_scheduled_tokens_np.max())
             num_tokens_unpadded = scheduler_output.total_num_scheduled_tokens
 
+            # _update_states 之后就是干这个
+            # 用更新后的 batch，拼 GPU 上 的 input ids、positions、attention 元数据
             logits_indices, spec_decode_metadata = self._prepare_inputs(
                 scheduler_output,
                 num_scheduled_tokens_np,
