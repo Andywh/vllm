@@ -304,12 +304,20 @@ class LLMEngine:
         # 1) Get EngineCoreOutput from the EngineCore.
         with record_function_or_nullcontext("llm_engine step: get_output"):
             # 1 调度 + 执行 + 采样
+            # 这是第一步很核心的步骤
+            # EngineCore.step_fn()
+            #     -> schedule
+            #     -> execute_model
+            #     -> sample_tokens (若 execute 返回 None)
+            #     -> update_from_output
+            # EngineCore.post_step()
             outputs = self.engine_core.get_output()
 
         # 2) Process EngineCoreOutputs.
         with record_function_or_nullcontext("llm_engine step: process_outputs"):
             iteration_stats = IterationStats() if self.log_stats else None
             # 2 收成 RequestOutput
+            # 第二个大的步骤
             processed_outputs = self.output_processor.process_outputs(
                 outputs.outputs,
                 engine_core_timestamp=outputs.timestamp,

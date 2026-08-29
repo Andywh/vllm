@@ -3909,6 +3909,8 @@ class GPUModelRunner(
         Returns:
             Model output tensor
         """
+        # 跑进某个具体模型（如 llama.py）的每层 attention
+        
         return self.model(
             input_ids=input_ids,
             positions=positions,
@@ -4460,6 +4462,7 @@ class GPUModelRunner(
                 defer_finalize=defer_kv_connector_finalize,
             ) as kv_connector_output,
         ):
+            ## forward 计算
             model_output = self._model_forward(
                 input_ids=input_ids,
                 positions=positions,

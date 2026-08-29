@@ -628,12 +628,15 @@ class OutputProcessor:
                 req_state, engine_core_output, engine_core_timestamp, iteration_stats
             )
 
+            # 接住 update_from_output 的产物
             new_token_ids = engine_core_output.new_token_ids
             pooling_output = engine_core_output.pooling_output
             finish_reason = engine_core_output.finish_reason
             stop_reason = engine_core_output.stop_reason
+
             kv_transfer_params = engine_core_output.kv_transfer_params
             ec_transfer_params = engine_core_output.ec_transfer_params
+
             if engine_core_output.routed_experts is not None:
                 req_state.routed_experts_chunks.append(
                     engine_core_output.routed_experts
@@ -653,9 +656,11 @@ class OutputProcessor:
                 assert req_state.detokenizer is not None
                 assert req_state.logprobs_processor is not None
                 # 2) Detokenize the token ids into text and perform stop checks.
+                # token id → 文本；可能检出 stop string
                 stop_string = req_state.detokenizer.update(
                     new_token_ids, finish_reason == FinishReason.STOP
                 )
+                # 如果检测到 stop_string 了
                 if stop_string:
                     finish_reason = FinishReason.STOP
                     stop_reason = stop_string
@@ -665,6 +670,7 @@ class OutputProcessor:
                 req_state.logprobs_processor.update_from_output(engine_core_output)
 
             # 4) Create and handle RequestOutput objects.
+            # 拼 RequestOutput；离线走 request_outputs.append
             if request_output := req_state.make_request_output(
                 new_token_ids,
                 pooling_output,
@@ -692,10 +698,13 @@ class OutputProcessor:
                     else:
                         req_state.input_chunk_queue = None
                 else:
+                    # 清掉 request_states
                     self._finish_request(req_state)
                     if not engine_core_output.finished:
                         # If req not finished in EngineCore, but Detokenizer
                         # detected stop string, abort needed in EngineCore.
+                        # detokenizer 因 stop string 结束、但 EngineCore
+                        # 还没 finished → 记入 reqs_to_abort（后面 LLMEngine.step 会 abort）
                         reqs_to_abort.append(req_id)
 
                     # Track per-request stats
