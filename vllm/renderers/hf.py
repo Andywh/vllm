@@ -707,6 +707,7 @@ def safe_apply_chat_template(
     return_assistant_tokens_mask: bool = False,
     **kwargs,
 ) -> str | list[int] | tuple[list[int], list[int] | None]:
+    # 用模型自带或用户传入的 chat template
     chat_template = resolve_chat_template(
         tokenizer,
         chat_template=chat_template,
@@ -775,6 +776,7 @@ def safe_apply_chat_template(
         resolved_kwargs["return_dict"] = False
 
     try:
+        # HF tokenizer：对话 → 带特殊 token 的文本或 token ids
         plain = tokenizer.apply_chat_template(
             conversation=conversation,  # type: ignore[arg-type]
             tools=tools,  # type: ignore[arg-type]
@@ -940,6 +942,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
                 _ensure_prompt_embeds_placeholder_token(tokenizer)
             )
 
+        # OpenAI messages → conversation；图片等进 mm_data（纯文本多为 None）
         conversation, mm_data, mm_uuids = parse_chat_messages(
             messages,
             model_config,
@@ -983,6 +986,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
                 **chat_template_kwargs,
             )
         else:
+            # 真正套 chat template（Llama/Qwen 等各自一份 jinja）
             prompt_raw = safe_apply_chat_template(
                 model_config,
                 tokenizer,
@@ -1012,6 +1016,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
                 ),
             )
 
+        # 字符串或 token ids → DictPrompt
         prompt = parse_dec_only_prompt(prompt_raw)
 
         if assistant_tokens_mask is not None:

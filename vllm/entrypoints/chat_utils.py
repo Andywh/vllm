@@ -1968,6 +1968,7 @@ def parse_chat_messages(
         media_io_kwargs=media_io_kwargs,
     )
 
+    # 逐条把 role/content 收成 conversation；多模态进 mm_tracker
     for msg in messages:
         sub_messages = _parse_chat_message_content(
             msg,

@@ -204,6 +204,8 @@ class OfflineInferenceMixin:
             else {"mm_processor_kwargs": mm_processor_kwargs}
         )
 
+        # 套 chat template + tokenize → EngineInput
+        # （这是 chat 相对 generate 多出来的那一步）
         _, engine_inputs = renderer.render_chat(
             conversations,
             chat_params,
@@ -368,6 +370,7 @@ class OfflineInferenceMixin:
         tokenization_kwargs: dict[str, Any] | None = None,
         mm_processor_kwargs: dict[str, Any] | None = None,
     ):
+        # ① 对话 → EngineInput → 入队（还没真正生成）
         self._add_chat_requests(
             messages=messages,
             params=params,
@@ -382,6 +385,7 @@ class OfflineInferenceMixin:
             tokenization_kwargs=tokenization_kwargs,
             mm_processor_kwargs=mm_processor_kwargs,
         )
+        # ② 循环 step，直到跑完
         return self._run_engine(output_type=output_type, use_tqdm=use_tqdm)
 
     def _add_chat_requests(
@@ -404,7 +408,9 @@ class OfflineInferenceMixin:
         tokenization_kwargs: dict[str, Any] | None = None,
         mm_processor_kwargs: dict[str, Any] | None = None,
     ) -> list[str]:
+        # 单条 / 多条对话统一成 list[conversation]
         seq_convs = conversation_to_seq(messages)
+        # 采样参数、LoRA、优先级和对话条数对齐
         seq_params = self._params_to_seq(params, len(seq_convs))
         seq_lora_requests = self._lora_request_to_seq(lora_request, len(seq_convs))
         seq_priority = self._priority_to_seq(priority, len(seq_convs))
@@ -422,6 +428,7 @@ class OfflineInferenceMixin:
 
         return self._render_and_add_requests(
             prompts=(
+                # ① 把一条 chat conversation（messages）变成引擎能吃的 EngineInput
                 self._preprocess_chat_one(
                     conversation,
                     chat_template=chat_template,
@@ -531,6 +538,7 @@ class OfflineInferenceMixin:
         added_request_ids: list[str] = []
 
         try:
+            # ② 生成器逐条产出 EngineInput：边渲染边入队，不用等全部 render 完
             for i, prompt in enumerate(prompts):
                 request_id = self._add_request(
                     prompt,
@@ -557,11 +565,12 @@ class OfflineInferenceMixin:
         priority: int = 0,
     ) -> str:
         if isinstance(params, SamplingParams):
-            # We only care about the final output
+            # 离线只要最终结果，不要中间 token
             params.output_kind = RequestOutputKind.FINAL_ONLY
 
         request_id = str(next(self.request_counter))
 
+        # 真正入队：EngineInput → EngineCoreRequest → waiting 队列
         return self.llm_engine.add_request(
             request_id,
             prompt,

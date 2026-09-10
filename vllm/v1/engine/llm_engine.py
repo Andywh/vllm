@@ -249,6 +249,8 @@ class LLMEngine:
                     "latter will be used, and the former will be ignored."
                 )
         else:
+            # LLMEngine.add_request 下的第一层
+            # EngineInput → EngineCoreRequest（规范化 token ids / 采样参数等）
             request = self.input_processor.process_inputs(
                 request_id,
                 prompt,
@@ -272,9 +274,10 @@ class LLMEngine:
         n = params.n if isinstance(params, SamplingParams) else 1
 
         if n == 1:
-            # Make a new RequestState and queue.
+            # LLMEngine.add_request 下的第二层 给 output_processor 记状态（之后 step 拼 RequestOutput 用）
             self.output_processor.add_request(request, prompt_text, None, 0)
-            # Add the request to EngineCore.
+            # LLMEngine.add_request 下的第三层
+            # 交给 EngineCore（进调度器 waiting 队列）
             self.engine_core.add_request(request)
             return req_id
 

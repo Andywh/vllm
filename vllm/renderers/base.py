@@ -518,6 +518,7 @@ class BaseRenderer(ABC, Generic[_T]):
         prompt: SingletonDictPrompt,
         params: TokenizeParams,
     ) -> SingletonTokPrompt:
+        # 已有 token ids / embeds 就跳过；chat 路径常在 apply_chat_template 里已经 tokenize
         if "prompt_token_ids" not in prompt and "prompt_embeds" not in prompt:
             if not isinstance(prompt.get("prompt"), str):
                 raise TypeError(
@@ -1046,6 +1047,7 @@ class BaseRenderer(ABC, Generic[_T]):
         if tok_params is None:
             tok_params = self.default_chat_tok_params
 
+        # ① 套 chat template：messages → 文本或 token prompt
         rendered = [
             self.render_messages(conversation, chat_params)
             for conversation in conversations
@@ -1057,10 +1059,12 @@ class BaseRenderer(ABC, Generic[_T]):
             out_conversations.append(conv)
             dict_prompts.append(prompt)
 
+        # ② tokenize。若 ① 已经给出 token ids，这里基本是透传
         tok_prompts = self.tokenize_prompts(dict_prompts, tok_params)
 
         self._apply_prompt_extras(tok_prompts, prompt_extras)
 
+        # ③ 转成 EngineInput（引擎能吃的格式）
         eng_prompts = [
             self.process_for_engine(prompt, arrival_time, skip_mm_cache=skip_mm_cache)
             for prompt in tok_prompts
